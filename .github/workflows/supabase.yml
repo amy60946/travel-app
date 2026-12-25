@@ -3,7 +3,8 @@
 # main'e yeni bir dosya gelince kendiliğinden, ya da elle çalışır:
 # GitHub → Actions → Supabase → Run workflow.
 # Gerekli GitHub Secret: SUPABASE_DB_URL (Supabase → Connect → Session pooler
-# adresi, şifresiyle). Girilmemişse iş uyarı verip geçer.
+# adresi, şifresiyle). Girilmemişse iş uyarı verip geçer. ADMIN_EMAIL
+# (isteğe bağlı): yönetim paneline girebilecek e-posta.
 name: Supabase
 
 on:
@@ -39,6 +40,7 @@ jobs:
         if: steps.check.outputs.ready == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
         run: |
           command -v psql || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
           db() { psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
@@ -53,5 +55,11 @@ jobs:
             echo "Kuruluyor: $name"
             db --single-transaction -f "$file" -c "insert into private.migrations (name) values ('$name');"
           done
+          # Yönetim panelinin yöneticisi: GitHub Secrets'taki ADMIN_EMAIL
+          # (adres depoya yazılmaz). Girilmemişse panel kimseye açılmaz.
+          if [ -n "$ADMIN_EMAIL" ] && [ "$(db -t -A -c "select to_regclass('private.admins') is not null")" = "t" ]; then
+            echo "insert into private.admins (email) values (lower(btrim(:'email'))) on conflict do nothing;" | db -v email="$ADMIN_EMAIL"
+            echo "Yönetici e-postası kayıtlı."
+          fi
           echo "Tablolar:"
           db -t -A -c "select table_name from information_schema.tables where table_schema = 'public' order by 1;"

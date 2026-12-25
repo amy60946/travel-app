@@ -195,3 +195,31 @@ herkesin okumasına, yalnızca sahibinin yazmasına izin verir. Hesabı silme
 imzasında `ios/scripts/asc_signing.py` uygulama kimliğinde "Sign in with
 Apple"ı açar; açamazsa uygulama bu izinsiz imzalanır (iş uyarı verir).
 Ücretsiz katman dolarsa Supabase durur, ücret çıkmaz.
+
+## Yönetim paneli ve analiz (2026-12-25)
+
+Adres: https://amy60946.github.io/travel-app/panel/ (yalnızca yönetici e-postasıyla girilir).
+Aynı sitede tanıtım sayfası (`/travel-app/`) ve gizlilik politikası (`/travel-app/gizlilik.html`) var;
+Google giriş ekranını yayına almak ve App Store için bu iki adres gerekir.
+
+Neler var:
+- **Özet:** bugün / 7 gün / 30 gün aktif cihaz, yeni cihaz, geri gelme oranı (1., 7., 30. gün), hesap ve paylaşılan gezi sayısı.
+- **Kullanım:** hangi özellik ne kadar kullanılıyor, en çok planlanan şehirler, dil ve sürüm dağılımı.
+- **Kotalar:** Google (yer bilgisi, arama, fotoğraf, yol tarifi), Google sesi ve Geoapify'ın bu ayki kullanımı, ücretsiz sınıra göre (telefonların bildirdiği sayılar; kesin rakam Google Cloud faturasında).
+- **Hatalar:** servis hataları (403, 429...) ve Apple'ın çökme / donma raporları (MetricKit).
+- **Geri bildirim:** uygulamada Profil → "Geri bildirim gönder" ile gelen mesajlar.
+- **Geziler:** bildirilen ve bütün paylaşılan geziler; "Gizle" ile gezi herkese kapanır.
+- **Ayarlar:** Google, Google sesi, Geoapify ve yapay zekâyı uzaktan kapatma; telefon başı günlük sınırlar.
+
+Nasıl çalışıyor:
+- Uygulama olayları telefonda biriktirir, Supabase'e `rpc/track` ile toplu gönderir. Rastgele cihaz kimliği; hesap, konum, ad, e-posta yok. Profil → "Anonim kullanım verisi" kapatılınca gönderilmiş kayıtlar da silinir.
+- Tablolar `supabase/migrations/20261225090000_yonetim.sql`; uygulama tablolara doğrudan erişemez, yalnızca fonksiyonları çağırır. Panel fonksiyonları (`admin_*`) girişin `private.admins` listesindeki doğrulanmış e-postaya ait olduğunu denetler.
+- Günlük bakım Supabase'in içinde (pg_cron, her gün 06:17 TSİ): günlük özet, olayları 60 gün / çökme raporlarını 90 gün sonra silme. GitHub'daki `Yönetim bakımı` işi 6 günde bir Supabase'i uyanık tutar (ücretsiz proje 7 gün boşta kalınca duruyor) ve yönetici e-postasını kaydeder. Not: GitHub, 60 gün hiç değişiklik olmayan açık depolarda zamanlanmış işleri durdurur; öyle olursa Actions'ta işi yeniden etkinleştir.
+- `Site` işi `site/` klasörünü GitHub Pages'e yayınlar; panelin Supabase adresi ve herkese açık anahtarı Secrets'tan eklenir.
+
+Kurulum (bir kez, Oguz):
+1. GitHub → depo → **Settings** → soldan **Pages** → *Build and deployment* altında **Source: GitHub Actions**.
+2. GitHub → depo → **Settings** → **Secrets and variables** → **Actions** → **New repository secret** → Name: `ADMIN_EMAIL`, Secret: panele gireceğin e-posta (uygulamada Google ile girdiğin adres).
+3. Supabase → projen → soldan **Authentication** → **URL Configuration** → *Redirect URLs* → **Add URL** → `https://amy60946.github.io/travel-app/panel/` → **Save**.
+4. GitHub → **Actions** → soldan **Supabase** → **Run workflow**; sonra **Site** → **Run workflow**.
+5. Panele gir: Google ile (Google giriş ekranı "Testing" durumundaysa e-postan *Test users* listesinde olmalı) ya da e-posta bağlantısıyla.

@@ -214,10 +214,14 @@ final class GeoapifyService {
     static let dailyCredits = 1_000
 
     static func spend(_ credits: Int) -> Bool {
+        // Yönetim panelinden kapatılabilir ya da sınırı değiştirilebilir.
+        guard RemoteConfig.isEnabled("geoapify") else { return false }
+        let limit = RemoteConfig.int("geoapify", "daily_credits", default: dailyCredits)
         let key = "geoapify-credits|" + Date().formatted(.iso8601.year().month().day())
         let used = UserDefaults.standard.integer(forKey: key)
-        guard used + credits <= dailyCredits else { return false }
+        guard used + credits <= limit else { return false }
         UserDefaults.standard.set(used + credits, forKey: key)
+        UsageCounter.count("geoapify.credits", by: credits)
         return true
     }
 

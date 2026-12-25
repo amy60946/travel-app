@@ -121,6 +121,7 @@ final class TripSharing: ObservableObject {
         guard let userID = account.userID else { throw Supabase.Failure.signedOut }
         if account.profile == nil { try await account.loadProfile() }
         let token = try await account.validToken()
+        Telemetry.track("trip_shared", ["cities": .number(journey.stops.count)])
         let row = Self.row(for: journey, store: store, owner: userID)
         try await Supabase.send(try Supabase.request(
             "rest/v1/shared_trips", method: "POST",
@@ -230,7 +231,9 @@ final class TripSharing: ObservableObject {
         }
         if let owner { items.append(URLQueryItem(name: "owner", value: "eq.\(owner.uuidString.lowercased())")) }
         let data = try await Supabase.send(try Supabase.request("rest/v1/shared_trips", query: items))
-        return try Supabase.decoder.decode([SharedTrip].self, from: data)
+        // Kullanıcının gizlediği gezginler (App Store 1.2) listelerde çıkmaz.
+        let blocked = owner == nil ? Moderation.blockedTravelers : []
+        return try Supabase.decoder.decode([SharedTrip].self, from: data).filter { !blocked.contains($0.owner) }
     }
 
     /// Bir paylaşılan gezinin tamamı (şehirler, günler, yerler).
@@ -323,6 +326,7 @@ extension AppStore {
     @discardableResult
     func copySharedTrip(_ shared: SharedTrip) -> UUID? {
         guard let payload = shared.data, !payload.stops.isEmpty else { return nil }
+        Telemetry.track("trip_copied", ["city": .text(payload.stops[0].city)])
         let cities = payload.stops.map {
             CityChoice(name: $0.city, countryCode: $0.countryCode, latitude: $0.latitude, longitude: $0.longitude,
                        englishTitle: $0.englishTitle)

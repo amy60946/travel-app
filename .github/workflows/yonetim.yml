@@ -1,0 +1,58 @@
+# Yönetim bakımı: 6 günde bir (ayda ~5 kısa Linux çalışması, her biri
+# 1 dakikadan az; açık depoda ücretsiz):
+#  - Supabase'in ücretsiz projesine istek atar: ücretsiz proje 7 gün
+#    hareketsiz kalınca duruyor, bu iş onu uyanık tutar,
+#  - yönetici e-postasını (ADMIN_EMAIL) kaydeder,
+#  - günlük özet ve temizliği yedek olarak bir kez daha çalıştırır (asıl iş
+#    her gün Supabase'in içinde pg_cron ile, Actions dakikası harcamadan).
+# Elle de çalışır: GitHub → Actions → Yönetim bakımı → Run workflow.
+# Gerekli GitHub Secrets: SUPABASE_DB_URL, SUPABASE_URL, SUPABASE_ANON_KEY;
+# isteğe bağlı ADMIN_EMAIL. Girilmemişse iş uyarı verip geçer.
+name: Yönetim bakımı
+
+on:
+  schedule:
+    - cron: "17 3 */6 * *"
+  workflow_dispatch:
+
+concurrency:
+  group: supabase
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Supabase'i uyanık tut
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::warning::SUPABASE_URL ya da SUPABASE_ANON_KEY yok."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/app_config?select=key&limit=1")
+          echo "Supabase cevabı: $code"
+
+      - name: Günlük özet, temizlik, yönetici
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::warning::GitHub Secrets'ta SUPABASE_DB_URL yok."
+            exit 0
+          fi
+          command -v psql || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+          db() { psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
+          if [ "$(db -t -A -c "select to_regprocedure('private.daily_maintenance()') is not null")" != "t" ]; then
+            echo "::warning::Yönetim tabloları henüz kurulmamış (Actions → Supabase işini çalıştır)."
+            exit 0
+          fi
+          if [ -n "$ADMIN_EMAIL" ]; then
+            echo "insert into private.admins (email) values (lower(btrim(:'email'))) on conflict do nothing;" | db -v email="$ADMIN_EMAIL"
+          fi
+          db -t -A -c "select private.daily_maintenance();"

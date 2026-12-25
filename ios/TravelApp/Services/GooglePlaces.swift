@@ -169,7 +169,7 @@ final class GooglePlaces {
         let today = Date().formatted(.iso8601.year().month().day())
         let key = "googleNearby|\(today)"
         let used = defaults.integer(forKey: key)
-        guard used < 40 else { return false }
+        guard used < RemoteConfig.int("google", "nearby_daily", default: 40) else { return false }
         defaults.set(used + 1, forKey: key)
         return true
     }

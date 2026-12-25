@@ -115,11 +115,15 @@ struct RootView: View {
             VisitTracker.shared.setForeground(scenePhase == .active)
             // Paylaşılan geziler değişince sunucudaki kopyaları güncellenir.
             TripSharing.shared.startSync(with: store)
+            // Anonim kullanım ölçümü ve uzaktan ayarlar (yönetim paneli).
+            Telemetry.shared.appBecameActive()
             await openImportIfNewExport()
         }
         .onChange(of: scenePhase) { _, phase in
             VisitTracker.shared.setForeground(phase == .active)
             if phase == .active { Task { await openImportIfNewExport() } }
+            if phase == .active { Telemetry.shared.appBecameActive() }
+            if phase == .background { Telemetry.shared.appWentToBackground() }
         }
         .onChange(of: store.places) { VisitTracker.shared.refresh() }
         // Aktarılan yerlerin türünü (müze, kafe...) arka planda bulur;

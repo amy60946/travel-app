@@ -1,0 +1,55 @@
+# Site: uygulamanın tanıtım sayfası, gizlilik politikası ve yönetim paneli
+# GitHub Pages'te (açık depoda ücretsiz):
+#   https://amy60946.github.io/travel-app/            tanıtım
+#   https://amy60946.github.io/travel-app/gizlilik.html gizlilik politikası
+#   https://amy60946.github.io/travel-app/panel/       yönetim paneli
+# Panelin Supabase adresi ve herkese açık anahtarı GitHub Secrets'tan
+# (SUPABASE_URL, SUPABASE_ANON_KEY) yayın sırasında eklenir. Panelde veri
+# yalnızca yönetici girişiyle görünür (supabase/migrations: admin_*).
+# İlk kez: GitHub → depo → Settings → Pages → Source: "GitHub Actions".
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Panel ayarı
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          config = {"supabaseUrl": os.environ.get("SUPABASE_URL", "").strip().rstrip("/"),
+                    "anonKey": os.environ.get("SUPABASE_ANON_KEY", "").strip()}
+          with open("site/panel/config.js", "w") as f:
+              f.write("window.TRAVELAPP_CONFIG = " + json.dumps(config) + ";\n")
+          EOF
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
