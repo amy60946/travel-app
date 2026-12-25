@@ -42,6 +42,7 @@ struct WalkView: View {
     @State private var asksGuide = false
     /// Ekran görüntüsü: pencere dinlemeye başlamadan açılır.
     @State private var demoGuide = false
+    @State private var demoFocus: Place?
 
     /// Anlatımın başlama mesafesi (Tokyo testinde ayarlanacak).
     private let triggerMeters: CLLocationDistance = 50
@@ -125,7 +126,7 @@ struct WalkView: View {
                 .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $demoGuide) {
-            GuideChatView(focus: currentStop, dayStops: stops)
+            GuideChatView(focus: demoFocus, dayStops: stops)
                 .presentationDetents([.large])
         }
         .animation(.snappy, value: banner)
@@ -453,11 +454,8 @@ struct WalkView: View {
         try? await Task.sleep(for: .seconds(1))
         // `askGuide`: yürüyüşte "Rehbere sor" penceresi, örnek bir sohbetle.
         if UserDefaults.standard.string(forKey: "screen") == "askGuide" {
-            if let index = stops.firstIndex(where: { $0.name.hasPrefix("Sens") }) {
-                changesQuietly = true
-                current = index
-            }
-            GuideAssistant.shared.demo(place: currentStop?.name ?? "Sensō-ji")
+            demoFocus = stops.first { $0.name.hasPrefix("Sens") } ?? currentStop
+            GuideAssistant.shared.demo(place: demoFocus?.name ?? "Sensō-ji")
             demoGuide = true
             return
         }
