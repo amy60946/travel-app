@@ -38,6 +38,10 @@ struct WalkView: View {
     @State private var banner: String?
     @State private var guidance: GuidanceDestination?
     @State private var cardHeight: CGFloat = 220
+    /// "Rehbere sor" (kulaklıkla sesli soru); açılınca hemen dinler.
+    @State private var asksGuide = false
+    /// Ekran görüntüsü: pencere dinlemeye başlamadan açılır.
+    @State private var demoGuide = false
 
     /// Anlatımın başlama mesafesi (Tokyo testinde ayarlanacak).
     private let triggerMeters: CLLocationDistance = 50
@@ -115,6 +119,14 @@ struct WalkView: View {
         .task(id: stops.map(\.id)) { await prefetchArticles(stops) }
         .task { await openLaunchScreen() }
         .fullScreenCover(item: $guidance) { GuidanceView(destination: $0) }
+        .sheet(isPresented: $asksGuide) {
+            GuideChatView(focus: currentStop, dayStops: stops, listensOnAppear: true)
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $demoGuide) {
+            GuideChatView(focus: currentStop, dayStops: stops)
+                .presentationDetents([.large])
+        }
         .animation(.snappy, value: banner)
         .animation(.snappy, value: narrator.isActive)
     }
@@ -138,7 +150,7 @@ struct WalkView: View {
 
     /// Kapat, "1. gün · 6 durak" ve harita açısı (navigasyon ↔ yukarıdan).
     private func topBar(_ stops: [Place]) -> some View {
-        HStack {
+        HStack(alignment: .top) {
             CircleIconButton(systemImage: "xmark") {
                 narrator.stop()
                 dismiss()
@@ -156,8 +168,21 @@ struct WalkView: View {
             .background(.white, in: Capsule())
             .softShadow()
             Spacer()
-            CircleIconButton(systemImage: following ? "map" : "location.north.line.fill") { toggleCamera(stops) }
-                .accessibilityLabel(Text(following ? LocalizedStringKey("Yukarıdan gör") : LocalizedStringKey("Konumumu izle")))
+            VStack(spacing: 10) {
+                CircleIconButton(systemImage: following ? "map" : "location.north.line.fill") { toggleCamera(stops) }
+                    .accessibilityLabel(Text(following ? LocalizedStringKey("Yukarıdan gör") : LocalizedStringKey("Konumumu izle")))
+                // Rehbere sor: dokununca dinlemeye başlar, cevap kulaklıkta.
+                Button { asksGuide = true } label: {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(Theme.ink, in: Circle())
+                        .softShadow()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Rehbere sor"))
+            }
         }
     }
 
@@ -425,6 +450,16 @@ struct WalkView: View {
     private func openLaunchScreen() async {
         #if DEBUG
         try? await Task.sleep(for: .seconds(1))
+        // `askGuide`: yürüyüşte "Rehbere sor" penceresi, örnek bir sohbetle.
+        if UserDefaults.standard.string(forKey: "screen") == "askGuide" {
+            if let index = stops.firstIndex(where: { $0.name.hasPrefix("Sens") }) {
+                changesQuietly = true
+                current = index
+            }
+            GuideAssistant.shared.demo(place: currentStop?.name ?? "Sensō-ji")
+            demoGuide = true
+            return
+        }
         guard UserDefaults.standard.string(forKey: "screen") == "walkPlaying", stops.count > 1 else { return }
         current = 1
         let place = stops[1]

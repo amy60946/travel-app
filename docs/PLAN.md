@@ -211,3 +211,21 @@ Onay bekleyen öneriler buraya yazılır.
   GitHub Actions'ta işlenip yerler için "buna bakanlar şunlara da baktı"
   listesi çıkarılır; öneri puanına ölçü olarak girer, yer penceresinde liste
   olabilir. Kullanıcılar çoğalınca Supabase'teki kendi verimiz eklenir.
+- 2026-12-25: **Yapay zekâ rehberi ("Rehbere sor")** yapıldı (Oguz istedi:
+  kulaklıkla gezerken sesli/yazılı soru, cevap uygulamada dinlenir,
+  kullanıcının ücretli yapay zekâ üyeliği kullanılsın). Araştırma
+  (2026-12-25): yalnızca **OpenAI "ChatGPT ile giriş"** üyeliği başka
+  uygulamaya açıyor (Plus/Pro kotası, kullanıcı uygulama başına haftalık
+  sınır seçer; yalnızca yazı, ses yok). Anthropic (Claude) bunu Şubat
+  2026'da yasakladı; Google AI Pro yalnızca AI Studio'da geçerli.
+  Yapılan: Profil → "Yapay zekâ rehberi" → ChatGPT'ye bağlan (OpenAI'ın açık
+  kaynak uygulamalar için kendi kendine kayıt akışı); bağlı değilken
+  ücretsiz Gemini/Groq, internet yoksa iPhone'un yapay zekâsı (iOS 26).
+  Konuşma iPhone'da yazıya çevrilir, cevap Aoede sesiyle okunur. Siri:
+  "Hey Siri, TravelApp rehberine sor". Kilit ekranı ve AirPods kontrolleri,
+  ekran kilitliyken anlatım sürer.
+  **App Store'a çıkmadan önce:** OpenAI, ticari ve App Store'daki
+  uygulamalar için "Sign in with ChatGPT" ilgi formunu (bekleme listesi)
+  istiyor; kendi kendine kayıt açık kaynak/yerel uygulamalar için. Oguz
+  formu doldurur (OpenAI Platform hesabıyla). Ücretsiz katman kotaları
+  bütün kullanıcılarla ortak; kullanıcı artınca sunucu katmanı gerekir.

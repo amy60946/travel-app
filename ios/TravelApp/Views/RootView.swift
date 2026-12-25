@@ -225,7 +225,7 @@ struct RootView: View {
                 guidance = GuidanceDestination(place: target)
             }
         case "place": if let firstPlace { open([.plan(stop), .place(firstPlace.id)]) }
-        case "walk", "walkPlaying": path = [.plan(stop), .walk(stop: stop, day: 0)]
+        case "walk", "walkPlaying", "askGuide": path = [.plan(stop), .walk(stop: stop, day: 0)]
         case "add", "addSearch": present(.addPlace(city: city, stop: stop))
         case "search", "searchSave": present(.search(city: city))
         case "import": present(.importData)

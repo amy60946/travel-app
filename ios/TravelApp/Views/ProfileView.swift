@@ -56,6 +56,9 @@ struct ProfileView: View {
                 }
                 note("Arayüz, Wikipedia içerikleri ve sesli anlatım bu dilde olur.")
 
+                // Rehbere sor: cevapları hangi yapay zekâ veriyor, ChatGPT'ye bağlanma.
+                GuideSettingsSection()
+
                 sectionTitle("Harita")
                 card {
                     row("Harita görünümü", systemImage: "square.3.layers.3d") { showLayers = true }
@@ -171,7 +174,8 @@ private struct CreditsSheet: View {
                     credit("Wikipedia", "Yer bilgileri, popüler yerler ve sesli anlatım metinleri. CC BY-SA 4.0 lisansıyla; Türkçesi olmayan yazılar Türkçeye çevrilir.")
                     credit("Wikivoyage", "Şehir ve ülke rehberleri, şehir listeleri. CC BY-SA 4.0.")
                     credit("Wikimedia Commons", "Yer ve şehir fotoğrafları; her fotoğrafın sahibi ve lisansı fotoğraf tam ekrandayken ⓘ düğmesinde.")
-                    credit("Apple", "Şehir arama, konaklama arama, şehirler arası araç süresi ve iPhone çevirisi.")
+                    credit("Apple", "Şehir arama, konaklama arama, şehirler arası araç süresi, iPhone çevirisi, konuşma tanıma ve iPhone yapay zekâsı.")
+                    credit("Yapay zekâ rehberi", "Cevaplar Google Gemini ya da Groq'un ücretsiz katmanından; ChatGPT'ye bağlandıysan senin ChatGPT üyeliğinden. Yapay zekâ yanılabilir; saat ve fiyatları yerinde kontrol et.")
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 30)

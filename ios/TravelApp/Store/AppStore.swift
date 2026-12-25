@@ -33,7 +33,12 @@ final class AppStore: ObservableObject {
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("TravelApp/state.json")
         load()
+        Self.current = self
     }
+
+    /// Uygulamanın açık deposu (Siri'den "Rehbere sor" yakındaki kayıtlı
+    /// yerleri buradan okur).
+    static weak var current: AppStore?
 
     // MARK: - Şehirler
 
