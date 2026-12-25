@@ -97,16 +97,24 @@ final class GuideAssistant: ObservableObject {
         }
         context.focusInfo = summary
         if let location {
-            context.nearby = store.places
-                .filter { $0.id != focus?.id }
-                .map { ($0, location.distance(from: $0.location)) }
-                .filter { $0.1 < 1500 }
-                .sorted { $0.1 < $1.1 }
-                .prefix(8)
-                .map { .init(name: $0.0.name, category: $0.0.category.title, meters: Int($0.1)) }
+            // Xcode uzun zincirlerde tür denetiminde zaman aşımına uğruyor; adım adım.
+            var close: [(place: Place, meters: Double)] = []
+            for place in store.places where place.id != focus?.id {
+                let meters = location.distance(from: place.location)
+                if meters < 1500 { close.append((place, meters)) }
+            }
+            close.sort { $0.meters < $1.meters }
+            context.nearby = close.prefix(8).map { item -> GuideBrain.Context.Spot in
+                GuideBrain.Context.Spot(name: item.place.name, category: item.place.category.title,
+                                        meters: Int(item.meters))
+            }
             if context.city == nil {
-                context.city = store.places.min { location.distance(from: $0.location) < location.distance(from: $1.location) }
-                    .flatMap { location.distance(from: $0.location) < 30_000 ? $0.city : nil }
+                var nearest: (city: String, meters: Double)?
+                for place in store.places {
+                    let meters = location.distance(from: place.location)
+                    if meters < (nearest?.meters ?? 30_000) { nearest = (place.city, meters) }
+                }
+                context.city = nearest?.city
             }
         }
         context.dayStops = dayStops.map(\.name)
