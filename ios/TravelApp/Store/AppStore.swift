@@ -435,6 +435,7 @@ final class AppStore: ObservableObject {
         journeys.insert(journey, at: 0)
         stops.forEach(ensureTrip)
         save()
+        Telemetry.track("trip_created", ["city": .text(stops.first?.city ?? ""), "cities": .number(stops.count)])
         return journey.id
     }
 
@@ -623,6 +624,8 @@ final class AppStore: ObservableObject {
     func add(_ place: Place, plan stopID: UUID? = nil, day: Int = 0) {
         snapshot(String(localized: "\(place.name) eklendi"))
         places.append(place)
+        Telemetry.track("place_added", ["city": .text(place.city), "category": .text(place.category.rawValue),
+                                        "source": .text(place.source.rawValue), "planned": .number(stopID == nil ? 0 : 1)])
         if let stopID {
             var trip = self.trip(stop: stopID)
             trip.placeIDs.append(place.id)
@@ -764,6 +767,8 @@ final class AppStore: ObservableObject {
         if !fresh.isEmpty {
             snapshot(String(localized: "\(fresh.count) yer aktarıldı"))
             places.append(contentsOf: fresh)
+            Telemetry.track("import_done", ["count": .number(fresh.count),
+                                            "source": .text(fresh.first?.source.rawValue ?? "")])
         }
         pendingPosts.removeAll { resolved.contains(SocialExport.canonical($0.url)) }
         if !fresh.isEmpty || pendingPosts.count != pendingCount { save() }
@@ -811,6 +816,7 @@ final class AppStore: ObservableObject {
         if let item { collection.items.append(item) }
         collections.insert(collection, at: 0)
         save()
+        Telemetry.track("collection_created")
         return collection.id
     }
 

@@ -11,6 +11,12 @@ struct ProfileView: View {
     @AppStorage(PinStyle.storageKey) private var pinStyle = PinStyle.icon
     @State private var showLayers = false
     @State private var showCredits = false
+    @State private var showFeedback = false
+    @State private var telemetryOn = Telemetry.shared.isEnabled
+    @Environment(\.openURL) private var openURL
+
+    /// GitHub Pages'teki gizlilik politikası (site/gizlilik.html).
+    static let privacyURL = URL(string: "https://amy60946.github.io/travel-app/gizlilik.html")!
 
     var body: some View {
         ScrollView {
@@ -70,6 +76,29 @@ struct ProfileView: View {
                 .padding(.top, 12)
                 note("Simge: türün renkli işareti. Fotoğraf: yerin kendi fotoğrafı, köşesinde türün simgesi.")
 
+                sectionTitle("Destek ve gizlilik")
+                card {
+                    row("Geri bildirim gönder", systemImage: "bubble.left.and.text.bubble.right") { showFeedback = true }
+                    Divider().padding(.leading, 52)
+                    Toggle(isOn: Binding(get: { telemetryOn }, set: { value in
+                        telemetryOn = value
+                        Telemetry.shared.setEnabled(value)
+                    })) {
+                        HStack(spacing: 14) {
+                            Image(systemName: "chart.bar")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 22)
+                            Text("Anonim kullanım verisi").font(Theme.font(16, .semibold))
+                        }
+                    }
+                    .tint(Theme.visited)
+                    .padding(.horizontal, 16)
+                    .frame(height: 52)
+                    Divider().padding(.leading, 52)
+                    row("Gizlilik politikası", systemImage: "hand.raised") { openURL(Self.privacyURL) }
+                }
+                note("Hangi ekranların kullanıldığını ve hataları adsız olarak sayarız; konumun, yerlerin ve notların gönderilmez. Kapatınca gönderilmiş olanlar da silinir.")
+
                 sectionTitle("Hakkında")
                 card {
                     row("Kaynaklar ve lisanslar", systemImage: "doc.text") { showCredits = true }
@@ -84,6 +113,7 @@ struct ProfileView: View {
         .background(.white)
         .sheet(isPresented: $showLayers) { MapLayersSheet() }
         .sheet(isPresented: $showCredits) { CreditsSheet() }
+        .sheet(isPresented: $showFeedback) { FeedbackSheet() }
     }
 
     /// Gezi, şehir, yer ve koleksiyon sayıları; kare kutular.

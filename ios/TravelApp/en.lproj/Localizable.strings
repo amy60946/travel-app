@@ -682,7 +682,6 @@
 "Bugünkü rotamı özetle" = "Summarise today's route";
 "Dinliyorum…" = "Listening…";
 "Bir şey sor…" = "Ask something…";
-"Gönder" = "Send";
 "Dinlemeyi bitir" = "Stop listening";
 "Sesle sor" = "Ask by voice";
 "Bu yer hakkında sesli ya da yazılı soru sor" = "Ask about this place by voice or text";
@@ -713,3 +712,26 @@
 "Ne sormak istersin?" = "What would you like to ask?";
 "Soru" = "Question";
 "Gezerken TravelApp rehberine sesli soru sor." = "Ask the TravelApp guide a question by voice while you explore.";
+/* Destek, gizlilik ve bildirme (yönetim paneli, 2026-12-25) */
+"Destek ve gizlilik" = "Support & privacy";
+"Geri bildirim gönder" = "Send feedback";
+"Anonim kullanım verisi" = "Anonymous usage data";
+"Gizlilik politikası" = "Privacy policy";
+"Hangi ekranların kullanıldığını ve hataları adsız olarak sayarız; konumun, yerlerin ve notların gönderilmez. Kapatınca gönderilmiş olanlar da silinir." = "We count which features are used and which errors happen, anonymously; your location, places and notes are never sent. Turning this off also deletes what was already sent.";
+"Geri bildirim" = "Feedback";
+"Öneri" = "Idea";
+"Hata" = "Bug";
+"Teşekkürler! Mesajın bize ulaştı." = "Thanks! We got your message.";
+"Ne düşünüyorsun? Bir hata gördüysen nerede olduğunu yaz." = "What do you think? If you found a bug, tell us where.";
+"Mesajınla birlikte yalnızca uygulama ve iOS sürümü gider. Cevap istiyorsan e-posta adresini mesaja yazabilirsin." = "Only the app and iOS version are sent with your message. If you want a reply, add your email address to the message.";
+"Gönderiliyor…" = "Sending…";
+"Gönder" = "Send";
+"Geziyi bildir" = "Report trip";
+"Bildir" = "Report";
+"Reklam ya da istenmeyen içerik" = "Spam or advertising";
+"Rahatsız edici içerik" = "Offensive content";
+"Kişisel bilgi içeriyor" = "Contains personal information";
+"Başka bir sorun" = "Something else";
+"Not (isteğe bağlı)" = "Note (optional)";
+"Bildirimin alındı, inceleyeceğiz." = "Thanks, we'll review your report.";
+"Bu gezginin gezilerini gizle" = "Hide this traveler's trips";

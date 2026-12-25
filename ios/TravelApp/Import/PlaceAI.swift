@@ -238,9 +238,10 @@ enum PlaceAI {
     /// servisin söylediği kadar, bağlantı koparsa 2 sn bekleyip en fazla iki
     /// kez yeniden dener.
     private static func askText(_ provider: Provider, prompt: String, jpeg: Data?) async -> Reply {
-        guard let key = apiKey(for: provider),
+        guard RemoteConfig.isEnabled("ai"), let key = apiKey(for: provider),
               let request = makeRequest(provider, key: key, prompt: prompt, jpeg: jpeg)
         else { return .failure(String(localized: "anahtar yok")) }
+        UsageCounter.count(provider == .gemini ? "ai.gemini" : "ai.groq")
         for attempt in 1...3 {
             let data: Data
             let response: HTTPURLResponse?
@@ -263,6 +264,7 @@ enum PlaceAI {
             }
             let wait = retryDelay(header: response?.value(forHTTPHeaderField: "Retry-After"), body: data)
             guard status == 429 || status == 503, attempt < 3, wait <= 45 else {
+                Telemetry.error(provider == .gemini ? "ai.gemini" : "ai.groq", code: status)
                 return .failure("HTTP \(status)")
             }
             try? await Task.sleep(for: .seconds(wait))

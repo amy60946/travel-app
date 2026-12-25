@@ -119,6 +119,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
 
     func speak(sections: [(heading: String, text: String)], title: String, language: String) {
         stop()
+        Telemetry.track("narration_played", ["lang": .text(language)])
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? session.setActive(true)

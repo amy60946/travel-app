@@ -53,6 +53,8 @@ final class GuideAssistant: ObservableObject {
                 return
             }
             messages.append(Message(role: .guide, text: answer.text, engine: answer.engine))
+            // Panelde: rehber ne kadar kullanılıyor, hangi yapay zekâ cevaplıyor (soru gitmez).
+            Telemetry.track("guide_answer", ["engine": .text(answer.engine.rawValue)])
             if speaksAnswers { speak(answer.text, language: context.language) }
         }
     }

@@ -192,7 +192,8 @@ enum GuideBrain {
     }
 
     private static func askFree(_ provider: PlaceAI.Provider, system: String, turns: [Turn]) async -> String? {
-        guard let key = PlaceAI.apiKey(for: provider) else { return nil }
+        // Uzaktan ayarlarda yapay zekâ kapatıldıysa (yönetim paneli) sorulmaz.
+        guard RemoteConfig.isEnabled("ai"), let key = PlaceAI.apiKey(for: provider) else { return nil }
         let urlString: String
         let body: [String: Any]
         switch provider {
@@ -226,7 +227,10 @@ enum GuideBrain {
             // Dakikalık sınır: kısa bekleme makulse bir kez daha; yoksa sıradaki servis.
             let wait = PlaceAI.retryDelay(header: (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After"),
                                           body: data)
-            guard status == 429, attempt == 1, wait <= 4 else { return nil }
+            guard status == 429, attempt == 1, wait <= 4 else {
+                Telemetry.error(provider == .gemini ? "guide_gemini" : "guide_groq", code: status)
+                return nil
+            }
             try? await Task.sleep(for: .seconds(wait))
         }
         return nil
