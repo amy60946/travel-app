@@ -134,6 +134,7 @@ struct SharedTripView: View {
     @State private var mapFocus: MapFocus?
     @State private var panelStop = 1
     @State private var panelHeight: CGFloat = 400
+    @State private var reporting = false
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -143,10 +144,29 @@ struct SharedTripView: View {
                 CircleIconButton(systemImage: "chevron.left") { dismiss() }
                     .accessibilityLabel(Text("Geri"))
                 Spacer()
+                if let trip, trip.owner != account.userID {
+                    // Bildir ve gezgini gizle (App Store kuralı 1.2).
+                    Menu {
+                        Button { reporting = true } label: { Label("Bildir", systemImage: "flag") }
+                        Button(role: .destructive) {
+                            Moderation.setBlocked(trip.owner, true)
+                            dismiss()
+                        } label: { Label("Bu gezginin gezilerini gizle", systemImage: "eye.slash") }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Theme.ink)
+                            .frame(width: 40, height: 40)
+                            .background(.white, in: Circle())
+                            .softShadow()
+                    }
+                    .accessibilityLabel(Text("Diğer"))
+                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
         }
+        .sheet(isPresented: $reporting) { TripReportSheet(tripID: tripID).presentationDetents([.medium, .large]) }
         .slidingPanel(stops: [.height(150), .fraction(0.55), .belowTop(60)], selection: $panelStop,
                       onSettle: { panelHeight = $0 }) {
             header

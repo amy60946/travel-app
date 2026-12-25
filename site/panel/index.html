@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>TravelApp · Yönetim paneli</title>
+<link rel="stylesheet" href="panel.css">
+<script src="config.js"></script>
+<script src="panel.js" defer></script>
+</head>
+<body>
+<div class="viz-root" id="app">
+  <!-- Giriş -->
+  <section id="login" class="login" hidden>
+    <div class="login-card">
+      <div class="brand">TravelApp</div>
+      <h1>Yönetim paneli</h1>
+      <p class="muted">Yalnızca yönetici e-postasıyla girilir.</p>
+      <a id="google" class="btn primary block" href="#">Google ile giriş yap</a>
+      <div class="or"><span>ya da</span></div>
+      <form id="magic">
+        <label for="email">E-posta adresin</label>
+        <input id="email" type="email" autocomplete="email" required placeholder="ornek@gmail.com">
+        <button class="btn block" type="submit">Giriş bağlantısı gönder</button>
+      </form>
+      <p id="login-msg" class="note" role="status"></p>
+    </div>
+  </section>
+
+  <!-- Panel -->
+  <div id="shell" hidden>
+    <header class="top">
+      <div class="brand">TravelApp <span class="muted">· Yönetim</span></div>
+      <nav id="tabs" role="tablist">
+        <button role="tab" data-tab="overview" aria-selected="true">Özet</button>
+        <button role="tab" data-tab="usage">Kullanım</button>
+        <button role="tab" data-tab="quota">Kotalar</button>
+        <button role="tab" data-tab="errors">Hatalar <span class="badge" id="b-errors"></span></button>
+        <button role="tab" data-tab="feedback">Geri bildirim <span class="badge" id="b-feedback"></span></button>
+        <button role="tab" data-tab="trips">Geziler <span class="badge" id="b-trips"></span></button>
+        <button role="tab" data-tab="settings">Ayarlar</button>
+      </nav>
+      <div class="top-right">
+        <select id="range" aria-label="Zaman aralığı">
+          <option value="7">Son 7 gün</option>
+          <option value="30" selected>Son 30 gün</option>
+          <option value="90">Son 90 gün</option>
+        </select>
+        <button class="btn ghost" id="refresh" title="Yenile">Yenile</button>
+        <button class="btn ghost" id="logout">Çıkış</button>
+      </div>
+    </header>
+    <main id="main">
+      <p class="muted">Yükleniyor…</p>
+    </main>
+    <footer class="foot muted" id="foot"></footer>
+  </div>
+  <div id="tooltip" class="tooltip" hidden></div>
+</div>
+</body>
+</html>

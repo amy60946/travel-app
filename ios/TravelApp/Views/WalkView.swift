@@ -108,6 +108,7 @@ struct WalkView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             tracker.start()
+            Telemetry.track("walk_started", ["stops": .number(stops.count)])
             mapFocus = .fitting(stops.map(\.coordinate), animated: false)
         }
         .onDisappear {
@@ -587,8 +588,13 @@ struct WalkView: View {
         }
         if let last = demo.points.last {
             for extra in 1...2 {
-                let away = CLLocationCoordinate2D(latitude: last.latitude + Double(extra) * 0.0004,
-                                                  longitude: last.longitude - Double(extra) * 0.0006)
+                // Yola dik yönde 40 m, 80 m uzaklaş.
+                let dLat = b.latitude - a.latitude, dLon = (b.longitude - a.longitude) * cos(a.latitude * .pi / 180)
+                let norm = max((dLat * dLat + dLon * dLon).squareRoot(), 1e-9)
+                let meters = Double(extra) * 40 + 30
+                let away = CLLocationCoordinate2D(
+                    latitude: last.latitude + (-dLon / norm) * meters / 111_320,
+                    longitude: last.longitude + (dLat / norm) * meters / (111_320 * cos(a.latitude * .pi / 180)))
                 _ = demo.add(CLLocation(coordinate: away, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
                                         timestamp: Date.now.addingTimeInterval(Double(extra - 2) * 20)), route: [line])
             }

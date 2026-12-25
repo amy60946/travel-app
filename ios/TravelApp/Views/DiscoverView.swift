@@ -328,7 +328,7 @@ struct CountryCard: View {
 
 // MARK: - Kıta
 
-/// Kıta (Polarsteps gibi): uydu haritada ülkeler (bayrak ve ad), altta Keşfet ile aynı ülke kartları.
+/// Kıta (Polarsteps gibi): uydu haritada ülkeler (bayrakla), altta Keşfet ile aynı ülke kartları.
 struct ContinentView: View {
     let continent: Continent
     @Binding var path: [Route]
@@ -387,7 +387,8 @@ struct ContinentView: View {
             guard let page = info[country.title], let latitude = page.latitude, let longitude = page.longitude else { return nil }
             return GoogleMap.Marker(id: country.code, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
                                     key: country.code, onTap: { path.append(.country(country.code)) }) {
-                FlagPin(flag: country.flag, name: country.name)
+                // Kıtada ülke çok: adlar üst üste biniyor, yalnızca bayrak.
+                FlagPin(flag: country.flag)
             }
         }
         // Uydu görüntülü dünya, Keşfet'in haritasıyla aynı.
