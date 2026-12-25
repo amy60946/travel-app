@@ -659,7 +659,6 @@
 "Gittin: %@ ✓" = "Visited: %@ ✓";
 "%lld yere gittin ✓" = "Visited %lld places ✓";
 
-<<<<<<< HEAD
 /* Yürüyüş: rota takibi ve kilit ekranı (2026-12-25) */
 "Rotanın dışındasın" = "You're off route";
 "Rotadan çıktın · yola %@" = "Off route · %@ from the path";
@@ -672,7 +671,7 @@
 "Durak" = "Stops";
 "Yürüyüş bitti" = "Walk finished";
 "Yürümeye devam et" = "Keep walking";
-=======
+
 /* Destek, gizlilik ve bildirme (yönetim paneli, 2026-12-25) */
 "Destek ve gizlilik" = "Support & privacy";
 "Geri bildirim gönder" = "Send feedback";
@@ -696,4 +695,3 @@
 "Not (isteğe bağlı)" = "Note (optional)";
 "Bildirimin alındı, inceleyeceğiz." = "Thanks, we'll review your report.";
 "Bu gezginin gezilerini gizle" = "Hide this traveler's trips";
->>>>>>> origin/main
