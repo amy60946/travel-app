@@ -36,6 +36,8 @@ struct PlaceSheet: View {
     /// "Buna bakanlar şunlara da baktı" (Wikipedia okuma izleri).
     @State private var alsoRead: [WikipediaService.PopularPlace] = []
     @State private var editsNote = false
+    /// "Rehbere sor" penceresi (bu yer hakkında sesli ya da yazılı soru).
+    @State private var asksGuide = false
 
     var body: some View {
         if let place = store.place(placeID) {
@@ -66,6 +68,7 @@ struct PlaceSheet: View {
                     photoStrip(place)
                 }
                 PlaceNoteCard(note: place.note) { editsNote = true }
+                AskGuideCard { asksGuide = true }
                 about(place)
                 if let google { GooglePlaceInfo(details: google, showsRating: false, showsPhotos: false) }
             }
@@ -83,6 +86,7 @@ struct PlaceSheet: View {
         }
         .fullScreenCover(item: $guidance) { GuidanceView(destination: $0) }
         .sheet(isPresented: $editsNote) { PlaceEditor(place: place, focusesNote: true) }
+        .sheet(isPresented: $asksGuide) { GuideChatView(focus: place) }
     }
 
     private func header(_ place: Place) -> some View {

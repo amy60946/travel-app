@@ -67,9 +67,9 @@ enum PlaceAI {
 
     /// "gemini-flash-latest" 60 sn'de cevap veriyordu (uygulama 30 sn bekliyordu);
     /// bu model aynı cevabı 1-2 sn'de veriyor ve resim de okuyor.
-    private static let geminiModel = "gemini-flash-lite-latest"
+    static let geminiModel = "gemini-flash-lite-latest"
     /// Groq'ta resim de okuyabilen ücretsiz model (console.groq.com/docs/vision).
-    private static let groqModel = "qwen/qwen3.8-27b"
+    static let groqModel = "qwen/qwen3.8-27b"
 
     static func apiKey(for provider: Provider) -> String? {
         guard let key = Bundle.main.object(forInfoDictionaryKey: provider.infoKey) as? String,

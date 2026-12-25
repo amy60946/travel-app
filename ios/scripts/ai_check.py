@@ -239,11 +239,57 @@ def batch_test(gemini_key, groq_key):
                                 {"Authorization": f"Bearer {groq_key}", "Content-Type": "application/json"}, body))
 
 
+GUIDE_SYSTEM = (
+    "You are the walking tour guide inside the TravelApp travel app. The traveller is walking with headphones "
+    "and your answer will be read aloud by a voice.\n\nAlways answer in natural, warm Turkish (Türkçe).\n\n"
+    "Keep it short: 2 to 5 spoken sentences, unless the traveller asks for more detail or a story. Use plain "
+    "sentences only: no lists, no markdown, no emojis, no links, no headings. If you are not sure about a fact, "
+    "especially opening hours, prices or events, say so briefly. Never invent places.\n\nContext:\n"
+    "Local time on the phone: Friday 11:20.\nCity: İstanbul.\n"
+    "Traveller's position: latitude 41.00840, longitude 28.97950.\n"
+    "The traveller is looking at or walking to: Ayasofya (Müze), 120 m away.\n"
+    "Places the traveller saved nearby: Sultanahmet Camii (İbadet, 430 m); Yerebatan Sarnıcı (Görülecek yer, 300 m)."
+)
+GUIDE_TURNS = [("user", "Ayasofya neden bu kadar önemli?")]
+GUIDE_FOLLOW_UP = "Peki yakında öğle yemeği için ne önerirsin?"
+
+
+def guide_test(gemini_key, groq_key):
+    """Uygulamadaki GuideBrain ile aynı biçimde: talimat + sohbet, düz yazı cevap."""
+    for provider, key in (("Gemini", gemini_key), ("Groq", groq_key)):
+        if not key:
+            continue
+        turns = list(GUIDE_TURNS)
+        for round_ in range(2):
+            if provider == "Gemini":
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+                body = {"systemInstruction": {"parts": [{"text": GUIDE_SYSTEM}]},
+                        "contents": [{"role": "user" if r == "user" else "model", "parts": [{"text": t}]} for r, t in turns],
+                        "generationConfig": {"temperature": 0.6, "maxOutputTokens": 700}}
+                status, text = call(url, {"x-goog-api-key": key, "Content-Type": "application/json"}, body)
+                answer = "".join(p.get("text", "") for p in json.loads(text)["candidates"][0]["content"]["parts"]) \
+                    if status == 200 else text
+            else:
+                messages = [{"role": "system", "content": GUIDE_SYSTEM}] + \
+                    [{"role": "user" if r == "user" else "assistant", "content": t} for r, t in turns]
+                body = {"model": GROQ_MODEL, "messages": messages, "temperature": 0.6, "max_tokens": 700}
+                status, text = call("https://api.groq.com/openai/v1/chat/completions",
+                                    {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}, body)
+                answer = json.loads(text)["choices"][0]["message"]["content"] if status == 200 else text
+            show(f"Rehber {provider} tur {round_ + 1}", status, answer)
+            if status != 200:
+                break
+            turns += [("guide", answer), ("user", GUIDE_FOLLOW_UP)]
+
+
 def main():
     gemini_key = os.environ.get("GEMINI_API_KEY", "")
     groq_key = os.environ.get("GROQ_API_KEY", "")
     print("GEMINI_API_KEY var mı:", bool(gemini_key))
     print("GROQ_API_KEY var mı:", bool(groq_key))
+    guide_test(gemini_key, groq_key)
+    if os.environ.get("AI_CHECK_GUIDE_ONLY"):
+        return
     batch_test(gemini_key, groq_key)
     # Daha önceki ölçümler (model listesi, Google Arama, link okuma) için:
     if os.environ.get("AI_CHECK_ALL"):

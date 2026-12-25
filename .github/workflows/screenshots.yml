@@ -130,7 +130,7 @@ jobs:
             fi
           }
           i=1
-          SCREENS="home homeSmall homeFull profile layers map sheet sheetTall googlePlace googleTall photo pins city cityTall fewerDays mapAdd mapAdded reorder editPlace dayOrder timed all spot listen player guide moved movedList saved downloads place walk walkPlaying walkTrack add addSearch search searchSave import camera custom trips journey journeyFull swipeDelete transport flight stay addCity newTrip newTripCollection tripFromCollection discover discoverTall collections newCollection collection saveTo continent country cityGuide addToPlan profileShared editProfile shareTrip sharedTrip traveler searchTrips english"
+          SCREENS="home homeSmall homeFull profile layers map sheet sheetTall googlePlace googleTall photo pins city cityTall fewerDays mapAdd mapAdded reorder editPlace dayOrder timed all spot listen player guide moved movedList saved downloads place walk walkPlaying walkTrack askGuide add addSearch search searchSave import camera custom trips journey journeyFull swipeDelete transport flight stay addCity newTrip newTripCollection tripFromCollection discover discoverTall collections newCollection collection saveTo continent country cityGuide addToPlan profileShared editProfile shareTrip sharedTrip traveler searchTrips english"
           [ -n "$ONLY" ] && SCREENS="$ONLY"
           for screen in $SCREENS; do
             shoot "$screen" "$OUT/$(printf '%02d' $i)-$screen.png"

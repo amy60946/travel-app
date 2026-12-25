@@ -12,6 +12,8 @@ struct PlaceDetailView: View {
     @State private var isLoading = true
     @State private var google: GooglePlaces.Details?
     @State private var editsNote = false
+    /// "Rehbere sor" (bu yer hakkında sesli ya da yazılı soru).
+    @State private var asksGuide = false
     /// Wikidata bilgileri ve Wikivoyage gezgin notu.
     @State private var facts: WikidataService.Facts?
     @State private var listing: WikivoyageListings.Listing?
@@ -68,6 +70,7 @@ struct PlaceDetailView: View {
 
                     // Wikipedia yazısı yoksa gezgin notu dinlenir.
                     ListenCard(title: place.name, summary: summary ?? listing?.summary, article: article)
+                    AskGuideCard { asksGuide = true }
 
                     if let listing { TravelerNoteCard(listing: listing) }
                     if let facts, !facts.isEmpty { PlaceFactsCard(facts: facts) }
@@ -104,6 +107,7 @@ struct PlaceDetailView: View {
         .toolbar(.hidden, for: .navigationBar)
         .safeAreaInset(edge: .bottom) { bottomBar(place) }
         .sheet(isPresented: $editsNote) { PlaceEditor(place: place, focusesNote: true) }
+        .sheet(isPresented: $asksGuide) { GuideChatView(focus: place) }
         .task(id: place.wikipediaTitle) {
             isLoading = true
             let title = await store.wikipediaTitle(for: place)

@@ -42,6 +42,9 @@ targets:
         # anlatım sesi ve konum arka planda da çalışır (2026-12-25).
         UIBackgroundModes: [audio, location]
         NSCameraUsageDescription: "Tabela ya da bina fotoğrafından yeri bulmak için kamerayı kullanıyoruz."
+        # Rehbere sor (2026-12-25): sesle soru; konuşma iPhone'da yazıya çevrilir.
+        NSMicrophoneUsageDescription: "Rehbere sesle soru sorabilmen için mikrofonu kullanıyoruz."
+        NSSpeechRecognitionUsageDescription: "Rehbere sorduğun soruyu yazıya çevirmek için konuşma tanımayı kullanıyoruz; destekleniyorsa telefonunun içinde yapılır."
         NSPhotoLibraryUsageDescription: "Kaydettiğin gönderinin ekran görüntüsünden yeri bulmak için yalnızca en yeni ekran görüntüsüne bakıyoruz."
         GeminiAPIKey: "$(GEMINI_API_KEY)"
         GroqAPIKey: "$(GROQ_API_KEY)"
@@ -73,7 +76,8 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # iPhone çevirisi iOS 18'de geldi; eski iOS'ta uygulama yine açılsın.
-        OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "Translation"]
+        # iPhone yapay zekâsı (FoundationModels) iOS 26'da geldi; aynı şekilde.
+        OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "Translation", "-weak_framework", "FoundationModels"]
         # TestFlight imza profili yalnızca uygulamaya: komut satırından
         # verilince Google paketinin kaynak paketine de gidip arşivi
         # bozuyor. testflight.yml APP_PROFILE ile verir.
