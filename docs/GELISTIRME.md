@@ -214,7 +214,7 @@ Neler var:
 Nasıl çalışıyor:
 - Uygulama olayları telefonda biriktirir, Supabase'e `rpc/track` ile toplu gönderir. Rastgele cihaz kimliği; hesap, konum, ad, e-posta yok. Profil → "Anonim kullanım verisi" kapatılınca gönderilmiş kayıtlar da silinir.
 - Tablolar `supabase/migrations/20261225090000_yonetim.sql`; uygulama tablolara doğrudan erişemez, yalnızca fonksiyonları çağırır. Panel fonksiyonları (`admin_*`) girişin `private.admins` listesindeki doğrulanmış e-postaya ait olduğunu denetler.
-- `Yönetim bakımı` işi (her gün 06:17 TSİ): günlük özet, olayları 60 gün / çökme raporlarını 90 gün sonra silme, Supabase'i uyanık tutma (ücretsiz proje 7 gün boşta kalınca duruyor). Not: GitHub, 60 gün hiç değişiklik olmayan açık depolarda zamanlanmış işleri durdurur; öyle olursa Actions'ta işi yeniden etkinleştir.
+- Günlük bakım Supabase'in içinde (pg_cron, her gün 06:17 TSİ): günlük özet, olayları 60 gün / çökme raporlarını 90 gün sonra silme. GitHub'daki `Yönetim bakımı` işi 6 günde bir Supabase'i uyanık tutar (ücretsiz proje 7 gün boşta kalınca duruyor) ve yönetici e-postasını kaydeder. Not: GitHub, 60 gün hiç değişiklik olmayan açık depolarda zamanlanmış işleri durdurur; öyle olursa Actions'ta işi yeniden etkinleştir.
 - `Site` işi `site/` klasörünü GitHub Pages'e yayınlar; panelin Supabase adresi ve herkese açık anahtarı Secrets'tan eklenir.
 
 Kurulum (bir kez, Oguz):
