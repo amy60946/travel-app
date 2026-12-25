@@ -14,8 +14,6 @@ struct TravelAppApp: App {
         // açtığında da konum yöneticisi hazır olsun.
         MainActor.assumeIsolated {
             VisitTracker.shared.activate()
-            // Kulaklık ve kilit ekranından anlatımı yönetme.
-            NarrationRemote.shared.activate()
             // Çökme ve donma raporları (Apple MetricKit; yönetim panelinde "Hatalar").
             Diagnostics.shared.start()
         }

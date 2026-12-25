@@ -8,13 +8,19 @@ import SwiftUI
 /// ve anlatım (yazının tamamı bölüm bölüm: çiplerle bölüme atla, basılı
 /// tutunca bölümü atla; 10 sn geri/ileri, hız, önceki/sonraki durak).
 /// Durağa 50 m yaklaşınca anlatım kendiliğinden başlar.
+///
+/// Rota takibi (2026-12-25, AllTrails gibi): yürünen iz haritada mavi
+/// çizgi; kartın üstünde yürünen mesafe, süre ve kalan yol; planlanan
+/// yoldan 50 m çıkınca titreşim, kulaklıkta "Rotadan çıktın" ve üstte
+/// uyarı; telefon kilitliyken ve cepteyken de sürer (konum ve ses arka
+/// planda). Kapatınca yürüyüşün özeti.
 struct WalkView: View {
     /// Gezideki şehir (`Destination.id`).
     let stopID: UUID
     let dayIndex: Int
     @EnvironmentObject private var store: AppStore
     @ObservedObject private var narrator = Narrator.shared
-    @StateObject private var tracker = LocationTracker()
+    @StateObject private var tracker = LocationTracker(background: true)
     @Environment(\.dismiss) private var dismiss
 
     @State private var mapFocus: MapFocus?
@@ -43,6 +49,11 @@ struct WalkView: View {
     /// Ekran görüntüsü: pencere dinlemeye başlamadan açılır.
     @State private var demoGuide = false
     @State private var demoFocus: Place?
+    /// Yürünen iz, mesafe, süre ve rotadan çıkma.
+    @State private var track = WalkTrack()
+    /// Konumla varılan duraklar (özet için).
+    @State private var arrived: Set<UUID> = []
+    @State private var showsSummary = false
 
     /// Anlatımın başlama mesafesi (Tokyo testinde ayarlanacak).
     private let triggerMeters: CLLocationDistance = 50
@@ -74,6 +85,15 @@ struct WalkView: View {
                 .ignoresSafeArea()
             VStack(spacing: 10) {
                 topBar(stops)
+                if track.isOffRoute {
+                    Label("Rotanın dışındasın", systemImage: "exclamationmark.triangle.fill")
+                        .font(Theme.font(13, .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Color.orange, in: Capsule())
+                        .transition(.opacity)
+                }
                 if let banner {
                     Text(banner)
                         .font(Theme.font(14, .semibold))
@@ -104,6 +124,7 @@ struct WalkView: View {
             guard let location else { return }
             if !checkedOrder { orderFromLocation(location) }
             if following { mapFocus = MapFocus(target: .follow(location, zoom: 17)) }
+            if let event = track.add(location, route: route?.lines ?? []) { handle(event) }
             checkArrival(at: location)
         }
         .onChange(of: current) { _, index in
@@ -131,6 +152,8 @@ struct WalkView: View {
         }
         .animation(.snappy, value: banner)
         .animation(.snappy, value: narrator.isActive)
+        .animation(.snappy, value: track.isOffRoute)
+        .sheet(isPresented: $showsSummary) { summary(stops) }
     }
 
     // MARK: - Harita
@@ -145,17 +168,26 @@ struct WalkView: View {
     }
 
     private var lines: [GoogleMap.Line] {
-        (route?.lines ?? []).enumerated().map { index, line in
+        var lines = (route?.lines ?? []).enumerated().map { index, line in
             GoogleMap.Line(id: "route-\(index)", coordinates: line, color: UIColor(Theme.accent).withAlphaComponent(0.6))
         }
+        // Yürünen iz (AllTrails'teki kayıt çizgisi gibi), rotanın üstünde.
+        if track.points.count > 1 {
+            lines.append(GoogleMap.Line(id: "track-\(track.points.count)", coordinates: track.points,
+                                        color: UIColor.systemBlue.withAlphaComponent(0.85), width: 4))
+        }
+        return lines
     }
 
     /// Kapat, "1. gün · 6 durak" ve harita açısı (navigasyon ↔ yukarıdan).
     private func topBar(_ stops: [Place]) -> some View {
         HStack(alignment: .top) {
             CircleIconButton(systemImage: "xmark") {
-                narrator.stop()
-                dismiss()
+                if track.meters >= 100 {
+                    showsSummary = true
+                } else {
+                    finish()
+                }
             }
             .accessibilityLabel(Text("Kapat"))
             Spacer()
@@ -212,6 +244,9 @@ struct WalkView: View {
             if stops.isEmpty {
                 Text("Bu gün boş").font(Theme.headline).padding(.vertical, 30)
             } else {
+                stats(stops)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 6)
                 TabView(selection: $current) {
                     ForEach(Array(stops.enumerated()), id: \.element.id) { index, place in
                         stopCard(place, index: index).tag(index)
@@ -384,6 +419,119 @@ struct WalkView: View {
         if wasPlaying { narrate(stops[target]) }
     }
 
+    // MARK: - Rota takibi
+
+    /// Yürünen mesafe, süre (her saniye) ve kalan yol.
+    private func stats(_ stops: [Place]) -> some View {
+        HStack(spacing: 0) {
+            stat(value: Self.distance(track.meters), label: "Yürüdün")
+            Divider().frame(height: 28)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                stat(value: WalkTrack.clock(track.startedAt.map { context.date.timeIntervalSince($0) } ?? 0),
+                     label: "Süre")
+            }
+            Divider().frame(height: 28)
+            stat(value: remainingMeters(stops).map(Self.distance) ?? "–", label: "Kalan")
+            Divider().frame(height: 28)
+            stat(value: "\(arrived.count)/\(stops.count)", label: "Durak")
+        }
+        .padding(.vertical, 6)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+    }
+
+    private func stat(value: String, label: LocalizedStringKey) -> some View {
+        VStack(spacing: 1) {
+            Text(verbatim: value)
+                .font(Theme.font(16, .bold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label).font(Theme.font(11)).foregroundStyle(Theme.muted)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// "850 m", "2,4 km".
+    private static func distance(_ meters: Double) -> String {
+        Measurement(value: meters, unit: UnitLength.meters)
+            .formatted(.measurement(width: .abbreviated, usage: .road))
+    }
+
+    /// Kalan yol: karttaki durağa kadar (kuş uçuşu × 1,3), sonra
+    /// planlanan yürüme yolunun kalan bacakları.
+    private func remainingMeters(_ stops: [Place]) -> Double? {
+        guard let location = tracker.location, stops.indices.contains(current) else { return nil }
+        var total = location.distance(from: stops[current].location) * 1.3
+        let legs = route?.lines ?? []
+        for index in current..<max(current, stops.count - 1) {
+            if legs.count == stops.count - 1, legs.indices.contains(index) {
+                total += WalkTrack.length(of: legs[index])
+            } else {
+                total += stops[index].location.distance(from: stops[index + 1].location) * 1.3
+            }
+        }
+        return total
+    }
+
+    private func handle(_ event: WalkTrack.Event) {
+        switch event {
+        case .leftRoute(let meters):
+            let distance = Self.distance(meters)
+            show(String(localized: "Rotadan çıktın · yola \(distance)"))
+            VoiceCue.shared.warn(String(localized: "Rotadan çıktın. Yola \(distance) uzaktasın."))
+        case .backOnRoute:
+            show(String(localized: "Rotaya döndün"))
+            VoiceCue.shared.confirm(String(localized: "Rotaya döndün."))
+        }
+    }
+
+    /// Kapatınca yürüyüşün özeti (AllTrails'in kayıt özeti gibi).
+    private func summary(_ stops: [Place]) -> some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 4) {
+                Image(systemName: "figure.walk.circle.fill")
+                    .font(.system(size: 40))
+                    .foregroundStyle(Theme.visited)
+                Text("Yürüyüş bitti").font(Theme.font(22, .bold))
+                Text("\(dayIndex + 1). gün").font(Theme.caption).foregroundStyle(Theme.muted)
+            }
+            HStack(spacing: 0) {
+                stat(value: Self.distance(track.meters), label: "Yürüdün")
+                stat(value: WalkTrack.clock(track.seconds), label: "Süre")
+                stat(value: "\(arrived.count)/\(stops.count)", label: "Durak")
+            }
+            Button(action: finish) {
+                Text("Bitir")
+                    .font(Theme.font(16, .semibold))
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .background(Theme.button, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            Button("Yürümeye devam et") { showsSummary = false }
+                .font(Theme.font(15, .semibold))
+                .foregroundStyle(Theme.ink)
+        }
+        .padding(24)
+        .presentationDetents([.height(340)])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func finish() {
+        narrator.stop()
+        guard showsSummary else {
+            dismiss()
+            return
+        }
+        // Önce özet penceresi kapanır, sonra yürüyüş.
+        showsSummary = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            dismiss()
+        }
+    }
+
     // MARK: - Sıra, varış ve anlatım
 
     /// Konum ilk bulununca: elle sıralanmayan günde sana en yakın duraktan
@@ -408,6 +556,7 @@ struct WalkView: View {
             .min { location.distance(from: $0.element.location) < location.distance(from: $1.element.location) }
         guard let near else { return }
         narrated.insert(near.element.id)
+        arrived.insert(near.element.id)
         if current != near.offset { changesQuietly = true }
         withAnimation(.snappy) { current = near.offset }
         show(String(localized: "\(near.element.name): anlatım başladı"))
@@ -447,6 +596,43 @@ struct WalkView: View {
         }
     }
 
+    #if DEBUG
+    /// Ekran görüntüsü için (`walkTrack`): ilk iki durak arasında yürünmüş
+    /// iz, birinci durağa varılmış, sonunda rotadan 70 m çıkılmış.
+    private func demoTrack() {
+        let stops = self.stops
+        let a = stops[0].coordinate, b = stops[1].coordinate
+        let line = [a, b]
+        let start = Date.now.addingTimeInterval(-26 * 60)
+        var demo = WalkTrack()
+        for step in 0...20 {
+            let t = Double(step) / 20 * 0.7
+            let point = CLLocationCoordinate2D(latitude: a.latitude + (b.latitude - a.latitude) * t,
+                                               longitude: a.longitude + (b.longitude - a.longitude) * t)
+            _ = demo.add(CLLocation(coordinate: point, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+                                    timestamp: start.addingTimeInterval(Double(step) * 70)), route: [line])
+        }
+        if let last = demo.points.last {
+            for extra in 1...2 {
+                // Yola dik yönde 40 m, 80 m uzaklaş.
+                let dLat = b.latitude - a.latitude, dLon = (b.longitude - a.longitude) * cos(a.latitude * .pi / 180)
+                let norm = max((dLat * dLat + dLon * dLon).squareRoot(), 1e-9)
+                let meters = Double(extra) * 40 + 30
+                let away = CLLocationCoordinate2D(
+                    latitude: last.latitude + (-dLon / norm) * meters / 111_320,
+                    longitude: last.longitude + (dLat / norm) * meters / (111_320 * cos(a.latitude * .pi / 180)))
+                _ = demo.add(CLLocation(coordinate: away, altitude: 0, horizontalAccuracy: 5, verticalAccuracy: 5,
+                                        timestamp: Date.now.addingTimeInterval(Double(extra - 2) * 20)), route: [line])
+            }
+        }
+        track = demo
+        arrived = [stops[0].id]
+        following = false
+        mapFocus = .fitting(Array(stops.prefix(3)).map(\.coordinate) + demo.points)
+        show(String(localized: "Rotadan çıktın · yola \(Self.distance(70))"))
+    }
+    #endif
+
     /// Yalnızca geliştirme sürümünde (ekran görüntüleri için): `walkPlaying`
     /// ikinci durağın anlatımını bölümleriyle çalarken (duraklatılmış) gösterir.
     private func openLaunchScreen() async {
@@ -457,6 +643,10 @@ struct WalkView: View {
             demoFocus = stops.first { $0.name.hasPrefix("Sens") } ?? currentStop
             GuideAssistant.shared.demo(place: demoFocus?.name ?? "Sensō-ji")
             demoGuide = true
+            return
+        }
+        if UserDefaults.standard.string(forKey: "screen") == "walkTrack", stops.count > 1 {
+            demoTrack()
             return
         }
         guard UserDefaults.standard.string(forKey: "screen") == "walkPlaying", stops.count > 1 else { return }

@@ -22,8 +22,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[ekran]')
     # İşin içinde: "[ekran]" olmayan bir gönderim (iş atlanır) süren
     # çekimi iptal etmesin; yalnızca yeni bir çekim eskisini keser.
+    # Her dal kendi çekimini yapar; başka pencerenin çekimini iptal etmez (2026-12-25).
     concurrency:
-      group: screenshots
+      group: screenshots-${{ github.ref }}
       cancel-in-progress: true
     # Intel Mac: GitHub'ın Apple çipli (arm64) Mac'lerinde yoğunluk var; işler
     # 15 dakika sırada bekleyip iptal oluyordu. Açık depoda bu da ücretsiz.
@@ -107,7 +108,7 @@ jobs:
             PID="${LAUNCHED##*: }"
             # Yol tarifi, Keşfet ve fotoğraflı sayfalar içeriği internetten bulur; biraz daha bekle.
             case "$screen" in
-              guide|continent|country|cityGuide|addToPlan|journey|journeyFull|swipeDelete|transport|tripFromCollection|reorder|editPlace|discover|discoverTall|collections|collection|saveTo|add|addSearch|pins|city|cityTall|fewerDays|mapAdd|mapAdded|sheetTall|sheet|googlePlace|googleTall|map|homeFull|homeSmall|dayOrder|timed|walk|walkPlaying|sharedTrip|traveler|searchTrips|profileShared|shareTrip|place|visited|visitedSheet) sleep 14 ;;
+              guide|continent|country|cityGuide|addToPlan|journey|journeyFull|swipeDelete|transport|tripFromCollection|reorder|editPlace|discover|discoverTall|collections|collection|saveTo|add|addSearch|pins|city|cityTall|fewerDays|mapAdd|mapAdded|sheetTall|sheet|googlePlace|googleTall|map|homeFull|homeSmall|dayOrder|timed|walk|walkPlaying|walkTrack|sharedTrip|traveler|searchTrips|profileShared|shareTrip|place|visited|visitedSheet) sleep 14 ;;
               *) sleep 8 ;;
             esac
             t 60 xcrun simctl io "$DEVICE_ID" screenshot "$file" || echo "çekilemedi: $screen"
@@ -129,7 +130,7 @@ jobs:
             fi
           }
           i=1
-          SCREENS="home homeSmall homeFull profile layers map sheet sheetTall googlePlace googleTall photo pins city cityTall fewerDays mapAdd mapAdded reorder editPlace dayOrder timed all spot listen player guide moved movedList saved downloads place walk walkPlaying askGuide add addSearch search searchSave import camera custom trips journey journeyFull swipeDelete transport flight stay addCity newTrip newTripCollection tripFromCollection discover discoverTall collections newCollection collection saveTo continent country cityGuide addToPlan profileShared editProfile shareTrip sharedTrip traveler searchTrips english"
+          SCREENS="home homeSmall homeFull profile layers map sheet sheetTall googlePlace googleTall photo pins city cityTall fewerDays mapAdd mapAdded reorder editPlace dayOrder timed all spot listen player guide moved movedList saved downloads place walk walkPlaying walkTrack askGuide add addSearch search searchSave import camera custom trips journey journeyFull swipeDelete transport flight stay addCity newTrip newTripCollection tripFromCollection discover discoverTall collections newCollection collection saveTo continent country cityGuide addToPlan profileShared editProfile shareTrip sharedTrip traveler searchTrips english"
           [ -n "$ONLY" ] && SCREENS="$ONLY"
           for screen in $SCREENS; do
             shoot "$screen" "$OUT/$(printf '%02d' $i)-$screen.png"
@@ -160,3 +161,7 @@ jobs:
           git add .
           git commit -qm "Ekran görüntüleri: ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ekran-goruntuleri
+          # Dallar artık aynı anda çekebildiği için her dalın görüntüleri ayrıca
+          # kendi dalında da durur: ekran-<dal adı, "/" yerine "-">.
+          OWN="ekran-${GITHUB_REF_NAME//\//-}"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "ekran-goruntuleri:$OWN"
