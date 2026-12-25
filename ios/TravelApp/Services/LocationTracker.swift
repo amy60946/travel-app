@@ -7,11 +7,18 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
 
     private let manager = CLLocationManager()
 
-    override init() {
+    /// `background`: telefon kilitliyken ve cepteyken de konum gelsin
+    /// (yürüyüş; ekranın üstünde mavi konum işareti görünür).
+    init(background: Bool = false) {
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.activityType = .fitness
+        if background {
+            manager.allowsBackgroundLocationUpdates = true
+            manager.showsBackgroundLocationIndicator = true
+            manager.pausesLocationUpdatesAutomatically = false
+        }
     }
 
     func start() {

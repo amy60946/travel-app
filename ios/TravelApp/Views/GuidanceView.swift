@@ -281,6 +281,10 @@ final class WalkingGuide: NSObject, ObservableObject, CLLocationManagerDelegate,
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
         manager.activityType = .fitness
+        // Telefon cepteyken de sesli yönlendirme sürsün.
+        manager.allowsBackgroundLocationUpdates = true
+        manager.showsBackgroundLocationIndicator = true
+        manager.pausesLocationUpdatesAutomatically = false
         speaker.delegate = self
     }
 

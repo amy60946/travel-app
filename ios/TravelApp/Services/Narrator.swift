@@ -1,4 +1,6 @@
 import AVFoundation
+import MediaPlayer
+import UIKit
 
 /// Anlatımları Google'ın doğal sesiyle (Chirp 3 HD, `CloudVoice`) okur;
 /// olmazsa (sınır, internet yok, anahtar yok) iPhone'un kendi sesiyle.
@@ -69,7 +71,129 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
         rate = Self.rates.contains(stored) ? stored : 1
         super.init()
         synthesizer.delegate = self
+        setUpRemoteCommands()
+        NotificationCenter.default.addObserver(self, selector: #selector(audioInterrupted(_:)),
+                                               name: AVAudioSession.interruptionNotification, object: nil)
     }
+
+    // MARK: - Kilit ekranı ve kulaklık (2026-12-25)
+
+    /// Kilit ekranında ve Denetim Merkezi'nde anlatımın adı, bölümü ve
+    /// süresi; kulaklıktan (AirPods'a dokunma) ve kilit ekranından
+    /// duraklat/başlat, 10 sn geri/ileri, çizgiden sarma, önceki/sonraki bölüm.
+    private func setUpRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in
+            guard let self, self.isActive else { return .noActionableNowPlayingItem }
+            if self.isPaused { self.togglePause() }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            guard let self, self.isActive else { return .noActionableNowPlayingItem }
+            if !self.isPaused { self.togglePause() }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            guard let self, self.isActive else { return .noActionableNowPlayingItem }
+            self.togglePause()
+            return .success
+        }
+        center.skipForwardCommand.preferredIntervals = [10]
+        center.skipForwardCommand.addTarget { [weak self] _ in
+            guard let self, self.isActive else { return .noActionableNowPlayingItem }
+            self.skip(by: 10)
+            return .success
+        }
+        center.skipBackwardCommand.preferredIntervals = [10]
+        center.skipBackwardCommand.addTarget { [weak self] _ in
+            guard let self, self.isActive else { return .noActionableNowPlayingItem }
+            self.skip(by: -10)
+            return .success
+        }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let self, self.isActive, let event = event as? MPChangePlaybackPositionCommandEvent,
+                  self.duration > 0 else { return .commandFailed }
+            self.seek(to: event.positionTime / self.duration)
+            return .success
+        }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            guard let self, self.isActive, self.chapters.indices.contains(self.chapterIndex + 1) else { return .commandFailed }
+            self.play(chapter: self.chapterIndex + 1)
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            guard let self, self.isActive else { return .commandFailed }
+            if self.chapters.isEmpty {
+                self.seek(to: 0)
+            } else {
+                self.play(chapter: max(self.chapterIndex - 1, 0))
+            }
+            return .success
+        }
+    }
+
+    /// Kilit ekranındaki bilgiyi yeniler (başlarken, duraklatınca, bölüm değişince).
+    private func updateNowPlaying() {
+        let center = MPNowPlayingInfoCenter.default()
+        guard let title = currentTitle else {
+            center.nowPlayingInfo = nil
+            center.playbackState = .stopped
+            return
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: title,
+            MPMediaItemPropertyArtist: "TravelApp",
+            MPMediaItemPropertyPlaybackDuration: duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed,
+            MPNowPlayingInfoPropertyPlaybackRate: isPaused ? 0.0 : 1.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+        ]
+        if chapters.indices.contains(chapterIndex), !chapters[chapterIndex].heading.isEmpty {
+            info[MPMediaItemPropertyAlbumTitle] = chapters[chapterIndex].heading
+        }
+        if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
+        center.nowPlayingInfo = info
+        center.playbackState = isPaused ? .paused : .playing
+    }
+
+    private var artwork: MPMediaItemArtwork?
+
+    /// Kilit ekranında anlatımın yanında görünen fotoğraf (yerin fotoğrafı).
+    func setArtwork(_ image: UIImage?, for title: String) {
+        guard currentTitle == title else { return }
+        artwork = image.map { image in MPMediaItemArtwork(boundsSize: image.size) { _ in image } }
+        updateNowPlaying()
+    }
+
+    /// Telefon çalınca ya da başka bir ses araya girince anlatım duraklar;
+    /// arama bitince (iPhone "devam et" derse) kaldığı yerden sürer.
+    @objc nonisolated private func audioInterrupted(_ notification: Notification) {
+        guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        let options = (notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt)
+            .map(AVAudioSession.InterruptionOptions.init(rawValue:)) ?? []
+        Task { @MainActor in
+            guard self.isActive else { return }
+            switch type {
+            case .began:
+                if !self.isPaused {
+                    self.togglePause()
+                    self.resumesAfterInterruption = true
+                }
+            case .ended:
+                if self.resumesAfterInterruption, options.contains(.shouldResume), self.isPaused {
+                    try? AVAudioSession.sharedInstance().setActive(true)
+                    self.togglePause()
+                }
+                self.resumesAfterInterruption = false
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    private var resumesAfterInterruption = false
 
     var isActive: Bool { currentTitle != nil }
     var isSpeaking: Bool {
@@ -139,6 +263,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
         skippedChapters = []
         chapterIndex = 0
         currentTitle = title
+        artwork = nil
         usesCloud = CloudVoice.shared.isAvailable
         segments = usesCloud ? Self.voiceSegments(of: full, breaks: found.map(\.start)) : []
         play(from: 0)
@@ -180,6 +305,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
             isPaused.toggle()
             // Ses daha gelmediyse gelince (duraklatılmadıysa) çalar.
             if isPaused { player?.pause() } else { player?.play() }
+            updateNowPlaying()
             return
         }
         if restartsOnResume, isActive {
@@ -192,6 +318,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
             synthesizer.pauseSpeaking(at: .word)
             isPaused = true
         }
+        updateNowPlaying()
     }
 
     /// Kabaca `seconds` saniye ileri (artı) ya da geri (eksi) sarar; kelime başından devam eder.
@@ -202,6 +329,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
             if time >= 0, time < player.duration {
                 player.currentTime = time
                 tick()
+                updateNowPlaying()
                 return
             }
         }
@@ -227,6 +355,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
             let segment = segments[segmentIndex]
             player.currentTime = player.duration * Double(target - segment.location) / Double(max(segment.length, 1))
             tick()
+            updateNowPlaying()
             return
         }
         play(from: wordStart(atOrBefore: target))
@@ -256,6 +385,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
         UserDefaults.standard.set(rate, forKey: Self.rateKey)
         if usesCloud {
             player?.rate = Float(rate)
+            updateNowPlaying()
             return
         }
         // Çalıyorsa yeni hızla aynı kelimeden devam eder.
@@ -278,6 +408,8 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
         progress = 0
         position = 0
         chapterIndex = 0
+        artwork = nil
+        updateNowPlaying()
     }
 
     private func play(from start: Int) {
@@ -297,13 +429,17 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
         utteranceID = ObjectIdentifier(utterance)
         isPaused = false
         synthesizer.speak(utterance)
+        updateNowPlaying()
     }
 
     private func update(position: Int) {
         self.position = position
         progress = text.length > 0 ? Double(position) / Double(text.length) : 0
         let index = chapters.lastIndex { $0.start <= position } ?? 0
-        if index != chapterIndex { chapterIndex = index }
+        if index != chapterIndex {
+            chapterIndex = index
+            updateNowPlaying()
+        }
     }
 
     /// Atlanan bölümden sonraki ilk atlanmamış bölüme geçer; yoksa biter.
@@ -347,6 +483,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, A
             player.currentTime = player.duration * Double(begin - segment.location) / Double(max(segment.length, 1))
             self.player = player
             if self.isPaused { player.prepareToPlay() } else { player.play() }
+            self.updateNowPlaying()
             self.startTicker()
             self.prefetch(after: index)
         }
@@ -570,8 +707,17 @@ enum PlaceNarration {
         ready()
         guard !Task.isCancelled else { return }
         narrator.speak(summary: summary, article: nil, title: place.name)
+        Task { await showArtwork(englishTitle: title, for: place.name) }
         guard let article = await WikipediaService.shared.article(englishTitle: title),
               !Task.isCancelled, article.language == summary.language else { return }
         narrator.append(sections: article.sections.map { (heading: $0.heading, text: $0.text) }, to: place.name)
+    }
+
+    /// Kilit ekranında anlatımın yanında yerin Wikipedia fotoğrafı.
+    private static func showArtwork(englishTitle: String, for name: String) async {
+        guard let url = await WikipediaService.shared.thumbnailURL(englishTitle: englishTitle),
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let image = UIImage(data: data) else { return }
+        Narrator.shared.setArtwork(image, for: name)
     }
 }

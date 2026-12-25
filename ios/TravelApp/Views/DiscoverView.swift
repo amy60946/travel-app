@@ -103,7 +103,7 @@ struct DiscoverView: View {
             return GoogleMap.Marker(id: "country-\(country.code)",
                                     coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
                                     key: country.code, onTap: { path.append(.country(country.code)) }) {
-                FlagPin(flag: country.flag)
+                FlagPin(flag: country.flag, name: country.name)
             }
         }
     }
@@ -328,7 +328,7 @@ struct CountryCard: View {
 
 // MARK: - Kıta
 
-/// Kıta: haritada ülkeler (bayrakla), altta ülke kartları (Wikivoyage manzarası).
+/// Kıta (Polarsteps gibi): uydu haritada ülkeler (bayrakla), altta Keşfet ile aynı ülke kartları.
 struct ContinentView: View {
     let continent: Continent
     @Binding var path: [Route]
@@ -363,14 +363,14 @@ struct ContinentView: View {
                         .font(Theme.font(15))
                         .foregroundStyle(Theme.muted)
                         .padding(.bottom, 14)
+                    // Keşfet'teki ülke kartlarıyla aynı (Polarsteps kıta sayfası gibi):
+                    // fotoğraf, bayrak, kaydet, ad ve "N yer".
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(countries) { country in
-                            Button { path.append(.country(country.code)) } label: {
-                                PhotoTile(url: info[country.title]?.photo, title: "\(country.flag) \(country.name)",
-                                          placeholder: country.flag)
-                                    .frame(height: 120)
-                            }
-                            .buttonStyle(.plain)
+                            CountryCard(country: country, photo: info[country.title]?.photo, height: 170)
+                                .contentShape(Rectangle())
+                                .onTapGesture { path.append(.country(country.code)) }
+                                .accessibilityAddTraits(.isButton)
                         }
                     }
                 }
@@ -387,24 +387,41 @@ struct ContinentView: View {
             guard let page = info[country.title], let latitude = page.latitude, let longitude = page.longitude else { return nil }
             return GoogleMap.Marker(id: country.code, coordinate: CLLocationCoordinate2D(latitude: latitude, longitude: longitude),
                                     key: country.code, onTap: { path.append(.country(country.code)) }) {
+                // Kıtada ülke çok: adlar üst üste biniyor, yalnızca bayrak.
                 FlagPin(flag: country.flag)
             }
         }
-        return GoogleMap(focus: $mapFocus, markers: markers, showsGooglePlaces: false)
+        // Uydu görüntülü dünya, Keşfet'in haritasıyla aynı.
+        return GoogleMap(focus: $mapFocus, markers: markers, kind: .satellite, showsGooglePlaces: false, minZoom: 1)
     }
 }
 
 /// Haritada ülke: beyaz daire içinde bayrak.
 struct FlagPin: View {
     let flag: String
+    /// Verilirse bayrağın yanında ülkenin adı (beyaz hap, Polarsteps gibi).
+    var name: String?
 
     var body: some View {
-        Text(flag)
-            .font(.system(size: 17))
-            .frame(width: 30, height: 30)
-            .background(.white, in: Circle())
+        if let name {
+            HStack(spacing: 5) {
+                Text(flag).font(.system(size: 14))
+                Text(name).font(Theme.font(12, .bold)).foregroundStyle(Theme.ink).lineLimit(1)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 9)
+            .frame(height: 26)
+            .background(.white, in: Capsule())
             .softShadow()
             .padding(8)
+        } else {
+            Text(flag)
+                .font(.system(size: 17))
+                .frame(width: 30, height: 30)
+                .background(.white, in: Circle())
+                .softShadow()
+                .padding(8)
+        }
     }
 }
 
