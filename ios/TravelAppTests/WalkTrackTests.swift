@@ -83,7 +83,8 @@ final class WalkTrackTests: XCTestCase {
         let distance = WalkTrack.distance(from: coordinate(north: 500, east: 40), to: route)
         XCTAssertEqual(distance ?? 0, 40, accuracy: 1)
         XCTAssertNil(WalkTrack.distance(from: base, to: []))
-        XCTAssertEqual(WalkTrack.length(of: route[0]), 1000, accuracy: 3)
+        // Test noktaları küre yaklaşıyla, uzunluk Apple'ın elipsoidiyle: binde birkaç fark.
+        XCTAssertEqual(WalkTrack.length(of: route[0]), 1000, accuracy: 10)
     }
 
     func testClock() {
