@@ -28,7 +28,7 @@ final class CloudVoice {
 
     /// Yeni bir anlatım Google sesiyle başlayabilir mi.
     var isAvailable: Bool {
-        GoogleAPI.isConfigured && !disabled && !Self.skipsForScreenshot
+        GoogleAPI.isConfigured && !disabled && !Self.skipsForScreenshot && RemoteConfig.isEnabled("cloud_voice")
             && VoiceAllowance(defaults: defaults).remaining(now: Date()) > 0
     }
 
@@ -50,7 +50,7 @@ final class CloudVoice {
     }
 
     private func synthesize(_ text: String, voice: (language: String, name: String), to file: URL) async -> URL? {
-        guard !disabled, !Self.skipsForScreenshot else { return nil }
+        guard !disabled, !Self.skipsForScreenshot, RemoteConfig.isEnabled("cloud_voice") else { return nil }
         let allowance = VoiceAllowance(defaults: defaults)
         let count = text.count
         guard allowance.remaining(now: Date()) >= count,
@@ -67,6 +67,7 @@ final class CloudVoice {
             try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
             try data.write(to: file, options: .atomic)
             allowance.record(count, now: Date())
+            UsageCounter.count("voice.chars", by: count)
             trimOnce()
             return file
         } catch GoogleAPI.Failure.http(let status) where [400, 401, 403, 404].contains(status) {
@@ -142,6 +143,9 @@ struct VoiceAllowance {
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        // Yönetim panelinden değiştirilebilir.
+        daily = RemoteConfig.int("cloud_voice", "daily_chars", default: Self.dailyLimit)
+        monthly = RemoteConfig.int("cloud_voice", "monthly_chars", default: Self.monthlyLimit)
     }
 
     /// Bugün daha kaç harf istenebilir.

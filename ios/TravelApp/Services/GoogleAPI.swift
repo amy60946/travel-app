@@ -31,7 +31,8 @@ enum GoogleAPI {
     /// Places ve Routes istekleri: anahtar, istenen alanlar ve uygulamanın
     /// kimliği (anahtar uygulamaya kilitli olduğu için gerekli).
     static func request(_ url: URL, fields: String? = nil, body: [String: Any]? = nil) throws -> URLRequest {
-        guard let apiKey else { throw Failure.notConfigured }
+        // Yönetim panelinden kapatılabilir (ücretsiz kota biterse).
+        guard let apiKey, RemoteConfig.isEnabled("google") else { throw Failure.notConfigured }
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue(apiKey, forHTTPHeaderField: "X-Goog-Api-Key")
@@ -48,8 +49,26 @@ enum GoogleAPI {
     static func fetch<T: Decodable>(_ type: T.Type, _ request: URLRequest) async throws -> T {
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw Failure.http(status) }
+        // Yönetim panelindeki kota ve hata sayıları.
+        UsageCounter.count(usageKey(request.url))
+        guard status == 200 else {
+            Telemetry.error(usageKey(request.url), code: status)
+            throw Failure.http(status)
+        }
         return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    /// İsteğin türü (Google ayrı ayrı ücretlendirir): "google.details",
+    /// "google.search", "google.nearby", "google.photo", "google.routes", "voice.requests".
+    static func usageKey(_ url: URL?) -> String {
+        let host = url?.host() ?? ""
+        let path = url?.path() ?? ""
+        if host.hasPrefix("texttospeech") { return "voice.requests" }
+        if host.hasPrefix("routes") { return "google.routes" }
+        if path.hasSuffix(":searchText") { return "google.search" }
+        if path.hasSuffix(":searchNearby") { return "google.nearby" }
+        if path.hasSuffix("/media") { return "google.photo" }
+        return "google.details"
     }
 
     /// Google'ın kısaltılmış çizgi biçimini (encoded polyline) noktalara açar.

@@ -88,6 +88,7 @@ struct WalkView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             tracker.start()
+            Telemetry.track("walk_started", ["stops": .number(stops.count)])
             mapFocus = .fitting(stops.map(\.coordinate), animated: false)
         }
         .onDisappear {
