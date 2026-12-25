@@ -658,3 +658,16 @@
 "Gittim" = "Visited";
 "Gittin: %@ ✓" = "Visited: %@ ✓";
 "%lld yere gittin ✓" = "Visited %lld places ✓";
+
+/* Yürüyüş: rota takibi ve kilit ekranı (2026-12-25) */
+"Rotanın dışındasın" = "You're off route";
+"Rotadan çıktın · yola %@" = "Off route · %@ from the path";
+"Rotadan çıktın. Yola %@ uzaktasın." = "You're off route. The path is %@ away.";
+"Rotaya döndün" = "Back on route";
+"Rotaya döndün." = "Back on route.";
+"Yürüdün" = "Walked";
+"Süre" = "Time";
+"Kalan" = "Left";
+"Durak" = "Stops";
+"Yürüyüş bitti" = "Walk finished";
+"Yürümeye devam et" = "Keep walking";
