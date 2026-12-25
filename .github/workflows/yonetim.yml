@@ -1,9 +1,10 @@
-# Yönetim bakımı: her gün bir kez
-#  - kullanım olaylarının günlük özetini çıkarır, eski ham olayları siler
-#    (olaylar 60 gün, çökme raporları 90 gün kalır),
-#  - yönetici e-postasını (ADMIN_EMAIL) kaydeder,
+# Yönetim bakımı: 6 günde bir (ayda ~5 kısa Linux çalışması, her biri
+# 1 dakikadan az; açık depoda ücretsiz):
 #  - Supabase'in ücretsiz projesine istek atar: ücretsiz proje 7 gün
-#    hareketsiz kalınca duruyor, bu iş onu uyanık tutar.
+#    hareketsiz kalınca duruyor, bu iş onu uyanık tutar,
+#  - yönetici e-postasını (ADMIN_EMAIL) kaydeder,
+#  - günlük özet ve temizliği yedek olarak bir kez daha çalıştırır (asıl iş
+#    her gün Supabase'in içinde pg_cron ile, Actions dakikası harcamadan).
 # Elle de çalışır: GitHub → Actions → Yönetim bakımı → Run workflow.
 # Gerekli GitHub Secrets: SUPABASE_DB_URL, SUPABASE_URL, SUPABASE_ANON_KEY;
 # isteğe bağlı ADMIN_EMAIL. Girilmemişse iş uyarı verip geçer.
@@ -11,7 +12,7 @@ name: Yönetim bakımı
 
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 */6 * *"
   workflow_dispatch:
 
 concurrency:

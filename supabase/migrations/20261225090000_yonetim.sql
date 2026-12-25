@@ -379,6 +379,19 @@ begin
 end;
 $$;
 
+-- Günlük bakım Supabase'in içinde (pg_cron, ücretsiz planda var): GitHub
+-- Actions dakikası harcamaz. pg_cron açılamazsa kurulum durmaz; panel her
+-- açılışta bugünün ve dünün özetini zaten yeniden çıkarır.
+do $cron$
+begin
+    create extension if not exists pg_cron;
+    perform cron.unschedule(jobid) from cron.job where jobname = 'travelapp-daily';
+    perform cron.schedule('travelapp-daily', '17 3 * * *', 'select private.daily_maintenance()');
+exception when others then
+    raise notice 'pg_cron kullanılamadı: %', sqlerrm;
+end;
+$cron$;
+
 -- ---------------------------------------------------------------------------
 -- 7. Yönetim paneli fonksiyonları (yalnızca yönetici)
 
