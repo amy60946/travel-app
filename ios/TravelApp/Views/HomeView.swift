@@ -211,7 +211,6 @@ struct HomeView: View {
                 ForEach(store.journeys) { journey in
                     Button { path.append(.journey(journey.id)) } label: { journeyRow(journey) }
                         .buttonStyle(.plain)
-                    Divider().padding(.leading, 70)
                 }
                 Button { sheet = .newTrip } label: {
                     addRow("Yeni gezi", subtitle: "Şehirleri seç, sırayla planla")
@@ -235,29 +234,62 @@ struct HomeView: View {
         .padding(.bottom, RootView.tabBarHeight + 50)
     }
 
+    /// Gezi kartı (Polarsteps'in gezi kartları gibi, 2026-12-25): ilk
+    /// şehrin büyük fotoğrafı, sol üstte ülkelerin bayrakları, altta ad ve
+    /// gün · şehir · yer sayıları.
     private func journeyRow(_ journey: Journey) -> some View {
         let first = journey.stops.first
         let days = store.days(of: journey).reduce(0, +)
         let planned = journey.stops.reduce(0) { $0 + store.trip(stop: $1.id).placeIDs.count }
-        return HStack(spacing: 14) {
-            CityPhoto(name: first?.city ?? "", englishTitle: first?.englishTitle,
-                      cover: store.cities.first { $0.name == first?.city }?.coverPlace)
-                .frame(width: 56, height: 56)
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(journey.name).font(Theme.font(17, .semibold)).lineLimit(1)
-                Text(journey.stops.count > 1
-                     ? String(localized: "\(journey.stops.count) şehir · \(days) gün")
-                     : String(localized: "\(days) gün · \(planned) yer"))
-                    .font(Theme.caption)
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Image(systemName: "chevron.right").foregroundStyle(Theme.muted)
+        var flags: [String] = []
+        for stop in journey.stops {
+            guard let flag = stop.flag, !flags.contains(flag) else { continue }
+            flags.append(flag)
         }
-        .padding(.vertical, 10)
-        .contentShape(Rectangle())
+        return CityPhoto(name: first?.city ?? "", englishTitle: first?.englishTitle,
+                         cover: store.cities.first { $0.name == first?.city }?.coverPlace)
+            .frame(height: 150)
+            .frame(maxWidth: .infinity)
+            .overlay {
+                LinearGradient(colors: [.black.opacity(0.05), .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
+            }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(journey.name).font(Theme.font(24, .bold)).lineLimit(1)
+                    HStack(spacing: 18) {
+                        tripStat(days, "GÜN")
+                        if journey.stops.count > 1 { tripStat(journey.stops.count, "ŞEHİR") }
+                        tripStat(planned, "YER")
+                    }
+                }
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.35), radius: 3)
+                .padding(14)
+            }
+            .overlay(alignment: .topLeading) {
+                if !flags.isEmpty {
+                    HStack(spacing: -4) {
+                        ForEach(flags.prefix(4), id: \.self) { flag in
+                            Text(flag)
+                                .font(.system(size: 13))
+                                .frame(width: 24, height: 24)
+                                .background(.white, in: Circle())
+                        }
+                    }
+                    .padding(10)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+    }
+
+    private func tripStat(_ value: Int, _ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: "\(value)").font(Theme.font(16, .bold)).monospacedDigit()
+            Text(label).font(Theme.font(10, .semibold)).tracking(0.6).opacity(0.85)
+        }
     }
 
     private func collectionRow(_ collection: PlaceCollection) -> some View {

@@ -695,3 +695,8 @@
 "Not (isteğe bağlı)" = "Note (optional)";
 "Bildirimin alındı, inceleyeceğiz." = "Thanks, we'll review your report.";
 "Bu gezginin gezilerini gizle" = "Hide this traveler's trips";
+
+/* Gezi kartı (2026-12-25) */
+"GÜN" = "DAYS";
+"ŞEHİR" = "CITIES";
+"YER" = "PLACES";
